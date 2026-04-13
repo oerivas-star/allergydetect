@@ -59,7 +59,7 @@ export default function Index() {
       </Pressable>
 
       <Pressable style={styles.button} onPress={() => router.push("/profiles")}>
-        <Text style={styles.buttonText}>Profiles / Settings</Text>
+        <Text style={styles.buttonText}>Profile</Text>
       </Pressable>
 
       {/* Test UPC fetch */}
