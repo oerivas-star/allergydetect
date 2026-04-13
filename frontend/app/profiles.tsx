@@ -1,8 +1,7 @@
 import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { auth, db } from "../firebaseConfig";
+import { auth } from "../firebaseConfig";
 
 export default function ProfilesScreen() {
   const router = useRouter();
@@ -22,13 +21,14 @@ export default function ProfilesScreen() {
           return;
         }
 
-        const userRef = doc(db, "users", user.uid);
-        const userSnap = await getDoc(userRef);
+        const response = await fetch(`http://localhost:3000/users/${user.uid}/allergies`);
+        const data = await response.json();
 
-        if (userSnap.exists()) {
-          const userData = userSnap.data();
-          setAllergies(userData.allergies || []);
+        if (!response.ok) {
+          throw new Error(data.error || data.message || "Failed to fetch allergies");
         }
+
+        setAllergies(data.allergies || []);
       } catch (error) {
         console.log("Error fetching allergies:", error);
       } finally {
@@ -44,17 +44,24 @@ export default function ProfilesScreen() {
       const user = auth.currentUser;
       if (!user) return;
 
-      const trimmed = removeText.trim().toLowerCase();
+      const trimmed = removeText.trim();
       if (!trimmed) return;
 
-      const updatedAllergies = allergies.filter(
-        (item) => item.toLowerCase() !== trimmed
-      );
+      const response = await fetch(`http://localhost:3000/users/${user.uid}/allergies`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ allergy: trimmed }),
+      });
 
-      const userRef = doc(db, "users", user.uid);
-      await updateDoc(userRef, { allergies: updatedAllergies });
+      const data = await response.json();
 
-      setAllergies(updatedAllergies);
+      if (!response.ok) {
+        throw new Error(data.error || data.message || "Failed to remove allergy");
+      }
+
+      setAllergies(data.allergies || []);
       setRemoveText("");
     } catch (error) {
       console.log("Error removing allergy:", error);
@@ -116,6 +123,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: "#fff", fontSize: 16 },
   empty: { color: "#bbb" },
   item: { color: "#fff", fontSize: 16 },
+  input: { borderWidth: 1, borderColor: "#fff", borderRadius: 10, padding: 10 },
   row: { flexDirection: "row", gap: 12, flexWrap: "wrap" },
   button: { paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: "#fff", borderRadius: 10 },
   buttonText: { color: "#fff" },
