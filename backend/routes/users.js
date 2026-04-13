@@ -10,25 +10,24 @@ router.get('/', function(req, res, next) {
 /* GET user allergies from Firestore */
 router.get('/:userId/allergies', async (req, res) => {
   try {
-    const userId = req.params.userId;
-    
+    const { userId } = req.params;
+
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
     }
 
-   const userDoc = await db.collection('users').doc(userId).get();
+    const userDoc = await db.collection('users').doc(userId).get();
 
-if (!userDoc.exists) {
-  return res.status(404).json({ message: "User not found." });
-}
+    if (!userDoc.exists) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
 
-// Access the array field named 'allergies'
-const userData = userDoc.data();
-const allergies = userData.allergies || []; 
+    const userData = userDoc.data();
+    const allergies = userData.allergies || [];
 
-res.json({ allergies });
+    res.json({ allergies });
   } catch (error) {
-    console.error("Error fetching user allergies:", error);
+    console.error('Error fetching user allergies:', error);
     res.status(500).json({ error: 'Failed to fetch allergies' });
   }
 });
@@ -37,7 +36,7 @@ res.json({ allergies });
 router.post('/:userId/allergies', async (req, res) => {
   try {
     const { userId } = req.params;
-    const { allergies } = req.body; // Expecting an array, e.g., ["Peanuts", "Dairy"]
+    const { allergies } = req.body;
 
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
@@ -49,16 +48,54 @@ router.post('/:userId/allergies', async (req, res) => {
 
     const userRef = db.collection('users').doc(userId);
 
-    // .set with merge: true will create the doc if it doesn't exist, 
-    // or just update the allergies field if it does.
-    await userRef.set({ 
-      allergies: allergies 
-    }, { merge: true });
+    await userRef.set(
+      { allergies: allergies },
+      { merge: true }
+    );
 
-    res.json({ message: "Allergies updated successfully", allergies });
+    res.json({ message: 'Allergies updated successfully', allergies });
   } catch (error) {
-    console.error("Error setting user allergies:", error);
+    console.error('Error setting user allergies:', error);
     res.status(500).json({ error: 'Failed to update allergies' });
+  }
+});
+
+/* DELETE remove a single allergy from Firestore
+   Body: { allergy: "peanuts" }
+*/
+router.delete('/:userId/allergies', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { allergy } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'User ID is required' });
+    }
+
+    if (!allergy || typeof allergy !== 'string') {
+      return res.status(400).json({ error: 'Allergy is required' });
+    }
+
+    const userRef = db.collection('users').doc(userId);
+    const userDoc = await userRef.get();
+
+    if (!userDoc.exists) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const existing = userDoc.data().allergies || [];
+    const trimmed = allergy.trim().toLowerCase();
+
+    const updated = existing.filter(
+      item => String(item).toLowerCase() !== trimmed
+    );
+
+    await userRef.set({ allergies: updated }, { merge: true });
+
+    res.json({ message: 'Allergy removed', allergies: updated });
+  } catch (error) {
+    console.error('Error deleting allergy:', error);
+    res.status(500).json({ error: 'Failed to delete allergy' });
   }
 });
 
